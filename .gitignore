@@ -225,3 +225,5 @@ tasks.json
 # Отчёты покрытия тестами
 .coverage
 htmlcov/
+
+tasks.json.bak

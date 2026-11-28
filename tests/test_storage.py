@@ -1,6 +1,6 @@
 import pytest
 
-from storage import StorageError, load_storage, save_storage
+from storage import StorageError, backup_storage, load_storage, save_storage
 
 
 def test_load_storage_first_run_returns_empty_list(tmp_path):
@@ -39,13 +39,38 @@ def test_load_storage_corrupted_json_raises_error(tmp_path):
         load_storage(storage_file)
 
 
-def test_load_storage_wrong_root_type_raises_error(tmp_path):
-    """Если в файле не список, а словарь, выбрасывается StorageError."""
-    storage_file = tmp_path / "wrong_type.json"
-    storage_file.write_text('{"id": 1}', encoding="utf-8")
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"id": 1}',
+        '["не словарь"]',
+        "[{}]",
+        '[{"id": "1", "subject": "ОС", "title": "ЛР", "deadline": "01.12", "status": "активно"}]',
+        '[{"id": 1, "subject": 123, "title": "ЛР", "deadline": "01.12", "status": "активно"}]',
+    ],
+)
+def test_load_storage_invalid_structure_raises_error(tmp_path, content):
+    """Некорректная структура файла или записи вызывает StorageError."""
+    storage_file = tmp_path / "invalid.json"
+    storage_file.write_text(content, encoding="utf-8")
 
     with pytest.raises(StorageError):
         load_storage(storage_file)
+
+
+def test_backup_storage_creates_copy(tmp_path):
+    """Резервная копия сохраняет исходное содержимое файла."""
+    storage_file = tmp_path / "tasks.json"
+    storage_file.write_text("{broken", encoding="utf-8")
+
+    backup_file = backup_storage(storage_file)
+    assert backup_file == tmp_path / "tasks.json.bak"
+    assert backup_file.read_text(encoding="utf-8") == "{broken"
+
+
+def test_backup_storage_missing_file_returns_none(tmp_path):
+    """Если файла нет, резервная копия не создаётся."""
+    assert backup_storage(tmp_path / "missing.json") is None
 
 
 def test_save_storage_os_error_raises_storage_error(tmp_path):
