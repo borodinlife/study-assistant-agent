@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from groups import GroupApiError, get_group_info
 from storage import (
     DEFAULT_STORAGE_PATH,
     StorageError,
@@ -19,6 +20,7 @@ def print_help() -> None:
     )
     print("  done <id>                         — отметить задание выполненным")
     print("  delete <id>                       — удалить задание по его номеру")
+    print("  group <название>                  — проверить группу в расписании МАИ")
     print("  help                              — показать список команд")
     print("  exit                              — завершить работу программы\n")
 
@@ -136,6 +138,23 @@ def handle_delete(
     return need_backup
 
 
+def handle_group(args_text: str) -> None:
+    """Обрабатывает команду поиска информации об учебной группе."""
+    if not args_text:
+        print("Ошибка: укажите название группы. Пример: group М3О-327БВ-24")
+        return
+    try:
+        info = get_group_info(args_text)
+    except GroupApiError as error:
+        print(f"Ошибка: {error}")
+        return
+
+    print(
+        f"Группа: {info['name']} | Факультет: {info['fac']} | "
+        f"Курс: {info['course']} | Уровень: {info['level']}"
+    )
+
+
 def main(path: Path = DEFAULT_STORAGE_PATH) -> None:
     """Точка входа: загружает состояние и запускает цикл обработки команд."""
     tasks, need_backup = load_state(path)
@@ -170,6 +189,8 @@ def main(path: Path = DEFAULT_STORAGE_PATH) -> None:
             need_backup = handle_done(tasks, args_text, path, need_backup)
         elif command == "delete":
             need_backup = handle_delete(tasks, args_text, path, need_backup)
+        elif command == "group":
+            handle_group(args_text)
         else:
             print(
                 f"Неизвестная команда: '{command}'. "
