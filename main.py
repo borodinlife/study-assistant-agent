@@ -1,4 +1,13 @@
-from tasks import add_task, complete_task, delete_task, get_tasks, load_tasks
+from pathlib import Path
+
+from storage import (
+    DEFAULT_STORAGE_PATH,
+    StorageError,
+    backup_storage,
+    load_storage,
+    save_storage,
+)
+from tasks import add_task, complete_task, delete_task, get_tasks
 
 
 def print_help() -> None:
@@ -28,57 +37,108 @@ def print_tasks(tasks: list[dict]) -> None:
     print()
 
 
-def handle_add(tasks: list[dict], args_text: str) -> None:
+def load_state(path: Path = DEFAULT_STORAGE_PATH) -> tuple[list[dict], bool]:
+    """Загружает задания при старте. Возвращает (список_заданий, нужен_ли_бэкап)."""
+    try:
+        return load_storage(path), False
+    except StorageError as error:
+        print(f"Ошибка загрузки данных: {error}")
+        print("Приложение запущено с пустым списком заданий.")
+        return [], True
+
+
+def save_state(
+    tasks: list[dict],
+    path: Path = DEFAULT_STORAGE_PATH,
+    need_backup: bool = False,
+) -> bool:
+    """Сохраняет текущее состояние; при необходимости сохраняет копию старого файла."""
+    try:
+        if need_backup:
+            backup_path = backup_storage(path)
+            if backup_path is not None:
+                print(
+                    f"Исходный повреждённый файл сохранён для восстановления: {backup_path}"
+                )
+            need_backup = False
+        save_storage(tasks, path)
+    except StorageError as error:
+        print(f"Предупреждение: {error}")
+    return need_backup
+
+
+def handle_add(
+    tasks: list[dict],
+    args_text: str,
+    path: Path = DEFAULT_STORAGE_PATH,
+    need_backup: bool = False,
+) -> bool:
     """Обрабатывает команду добавления задания."""
     parts = [part.strip() for part in args_text.split(";")]
     if len(parts) != 3 or not all(parts):
         print(
             "Ошибка: укажите предмет, название и срок через точку с запятой.\n"
-            "Пример: add Информационные технологии; Лабораторная работа № 2; 10.11"
+            "Пример: add Информационные технологии; Лабораторная работа № 3; 20.11"
         )
-        return
+        return need_backup
     subject, title, deadline = parts
     task = add_task(tasks, subject, title, deadline)
+    need_backup = save_state(tasks, path, need_backup)
     print(f"Задание добавлено с ID {task['id']}.")
+    return need_backup
 
 
-def handle_done(tasks: list[dict], args_text: str) -> None:
+def handle_done(
+    tasks: list[dict],
+    args_text: str,
+    path: Path = DEFAULT_STORAGE_PATH,
+    need_backup: bool = False,
+) -> bool:
     """Обрабатывает команду отметки задания как выполненного."""
     if not args_text:
         print("Ошибка: укажите числовой ID задания. Пример: done 1")
-        return
+        return need_backup
     try:
         task_id = int(args_text)
     except ValueError:
         print("Ошибка: ID задания должен быть целым числом.")
-        return
+        return need_backup
 
     if complete_task(tasks, task_id):
+        need_backup = save_state(tasks, path, need_backup)
         print(f"Задание с ID {task_id} отмечено как выполненное.")
     else:
         print(f"Ошибка: задание с ID {task_id} не найдено.")
+    return need_backup
 
 
-def handle_delete(tasks: list[dict], args_text: str) -> None:
+def handle_delete(
+    tasks: list[dict],
+    args_text: str,
+    path: Path = DEFAULT_STORAGE_PATH,
+    need_backup: bool = False,
+) -> bool:
     """Обрабатывает команду удаления задания."""
     if not args_text:
         print("Ошибка: укажите числовой ID задания. Пример: delete 1")
-        return
+        return need_backup
     try:
         task_id = int(args_text)
     except ValueError:
         print("Ошибка: ID задания должен быть целым числом.")
-        return
+        return need_backup
 
     if delete_task(tasks, task_id):
+        need_backup = save_state(tasks, path, need_backup)
         print(f"Задание с ID {task_id} удалено.")
     else:
         print(f"Ошибка: задание с ID {task_id} не найдено.")
+    return need_backup
 
 
-def main() -> None:
+def main(path: Path = DEFAULT_STORAGE_PATH) -> None:
     """Точка входа: загружает состояние и запускает цикл обработки команд."""
-    tasks = load_tasks()
+    tasks, need_backup = load_state(path)
     print("Помощник по учёбе запущен. Введите 'help' для просмотра команд.")
 
     while True:
@@ -101,15 +161,15 @@ def main() -> None:
         elif command == "help":
             print_help()
         elif command == "add":
-            handle_add(tasks, args_text)
+            need_backup = handle_add(tasks, args_text, path, need_backup)
         elif command == "list":
             subject_filter = args_text if args_text else None
             filtered_tasks = get_tasks(tasks, subject_filter)
             print_tasks(filtered_tasks)
         elif command == "done":
-            handle_done(tasks, args_text)
+            need_backup = handle_done(tasks, args_text, path, need_backup)
         elif command == "delete":
-            handle_delete(tasks, args_text)
+            need_backup = handle_delete(tasks, args_text, path, need_backup)
         else:
             print(
                 f"Неизвестная команда: '{command}'. "
