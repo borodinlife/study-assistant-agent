@@ -41,14 +41,15 @@ def get_group_info(
             field in item for field in REQUIRED_FIELDS
         ):
             raise GroupApiError("В ответе отсутствуют обязательные поля группы.")
-        if not isinstance(item["name"], str):
-            raise GroupApiError("Поле 'name' должно быть строкой.")
-        if item["name"].strip().lower() == query.lower():
-            return {
-                "name": str(item["name"]),
-                "fac": str(item["fac"]),
-                "level": str(item["level"]),
-                "course": str(item["course"]),
-            }
+
+        cleaned: dict[str, str] = {}
+        for field in REQUIRED_FIELDS:
+            value = item[field]
+            if value is None or not str(value).strip():
+                raise GroupApiError(f"В ответе пустое обязательное поле '{field}'.")
+            cleaned[field] = str(value).strip()
+
+        if cleaned["name"].lower() == query.lower():
+            return cleaned
 
     raise GroupApiError(f"Группа '{query}' не найдена.")

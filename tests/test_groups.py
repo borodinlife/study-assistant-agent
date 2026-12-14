@@ -38,19 +38,19 @@ def test_get_group_info_timeout():
         raise httpx.ReadTimeout("Время ожидания истекло", request=request)
 
     transport = httpx.MockTransport(handler)
-    with pytest.raises(GroupApiError):
+    with pytest.raises(GroupApiError, match="Превышено время ожидания"):
         get_group_info("М3О-327БВ-24", transport=transport)
 
 
 @pytest.mark.parametrize("status_code", [404, 500, 503])
 def test_get_group_info_http_error(status_code: int):
-    """Ошибочный HTTP-статус вызывает GroupApiError."""
+    """Ошибочный HTTP-статус вызывает GroupApiError с кодом ответа."""
 
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(status_code, json=[])
 
     transport = httpx.MockTransport(handler)
-    with pytest.raises(GroupApiError):
+    with pytest.raises(GroupApiError, match=f"Ошибка HTTP.*{status_code}"):
         get_group_info("М3О-327БВ-24", transport=transport)
 
 
@@ -61,7 +61,7 @@ def test_get_group_info_invalid_json():
         return httpx.Response(200, text="{не json")
 
     transport = httpx.MockTransport(handler)
-    with pytest.raises(GroupApiError):
+    with pytest.raises(GroupApiError, match="JSON"):
         get_group_info("М3О-327БВ-24", transport=transport)
 
 
@@ -72,7 +72,29 @@ def test_get_group_info_missing_fields():
         return httpx.Response(200, json=[{"name": "М3О-327БВ-24"}])
 
     transport = httpx.MockTransport(handler)
-    with pytest.raises(GroupApiError):
+    with pytest.raises(GroupApiError, match="обязательные поля"):
+        get_group_info("М3О-327БВ-24", transport=transport)
+
+
+@pytest.mark.parametrize("empty_value", [None, "", "   "])
+def test_get_group_info_empty_required_field(empty_value):
+    """Пустое или null значение обязательного поля вызывает GroupApiError."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "name": "М3О-327БВ-24",
+                    "fac": empty_value,
+                    "level": "Бакалавриат",
+                    "course": "3",
+                }
+            ],
+        )
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(GroupApiError, match="пустое обязательное поле 'fac'"):
         get_group_info("М3О-327БВ-24", transport=transport)
 
 
@@ -93,5 +115,5 @@ def test_get_group_info_not_found():
         )
 
     transport = httpx.MockTransport(handler)
-    with pytest.raises(GroupApiError):
+    with pytest.raises(GroupApiError, match="не найдена"):
         get_group_info("М3О-327БВ-24", transport=transport)
