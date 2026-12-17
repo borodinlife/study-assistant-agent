@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from chat import ChatError, ChatSession
 from groups import GroupApiError, get_group_info
 from storage import (
     DEFAULT_STORAGE_PATH,
@@ -21,6 +22,8 @@ def print_help() -> None:
     print("  done <id>                         — отметить задание выполненным")
     print("  delete <id>                       — удалить задание по его номеру")
     print("  group <название>                  — проверить группу в расписании МАИ")
+    print("  chat                              — начать диалог с моделью")
+    print("    /clear — очистить историю чата, /exit — вернуться к командам")
     print("  help                              — показать список команд")
     print("  exit                              — завершить работу программы\n")
 
@@ -155,6 +158,36 @@ def handle_group(args_text: str) -> None:
     )
 
 
+def handle_chat() -> None:
+    """Запускает отдельный режим чата до ввода /exit."""
+    try:
+        chat = ChatSession()
+    except ChatError as error:
+        print(f"Ошибка: {error}")
+        return
+
+    print("Чат запущен. /clear — очистить историю, /exit — выйти из чата.")
+    while True:
+        try:
+            prompt = input("чат> ").strip()
+            if not prompt:
+                continue
+            if prompt.lower() == "/exit":
+                return
+            if prompt.lower() == "/clear":
+                chat.clear()
+                print("История чата очищена.")
+            elif prompt.startswith("/"):
+                print("Ошибка: используйте /clear или /exit без аргументов.")
+            else:
+                print(chat.ask(prompt))
+        except ChatError as error:
+            print(f"Ошибка: {error}")
+        except (KeyboardInterrupt, EOFError):
+            print("\nЧат завершён.")
+            return
+
+
 def main(path: Path = DEFAULT_STORAGE_PATH) -> None:
     """Точка входа: загружает состояние и запускает цикл обработки команд."""
     tasks, need_backup = load_state(path)
@@ -174,6 +207,10 @@ def main(path: Path = DEFAULT_STORAGE_PATH) -> None:
         command = parts[0].lower()
         args_text = parts[1].strip() if len(parts) > 1 else ""
 
+        if command in ("chat", "help", "exit") and args_text:
+            print(f"Ошибка: команда '{command}' не принимает аргументы.")
+            continue
+
         if command == "exit":
             print("Работа программы завершена.")
             break
@@ -191,6 +228,8 @@ def main(path: Path = DEFAULT_STORAGE_PATH) -> None:
             need_backup = handle_delete(tasks, args_text, path, need_backup)
         elif command == "group":
             handle_group(args_text)
+        elif command == "chat":
+            handle_chat()
         else:
             print(
                 f"Неизвестная команда: '{command}'. "
