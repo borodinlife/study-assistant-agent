@@ -42,6 +42,9 @@ def get_group_info(
         ):
             raise GroupApiError("В ответе отсутствуют обязательные поля группы.")
 
+        if not isinstance(item["name"], str):
+            raise GroupApiError("Поле 'name' должно быть строкой.")
+
         cleaned: dict[str, str] = {}
         for field in REQUIRED_FIELDS:
             value = item[field]

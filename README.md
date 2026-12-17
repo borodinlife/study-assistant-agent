@@ -67,7 +67,7 @@
   ~~~
 - Запуск тестов с измерением покрытия строк кода (без учёта пользовательского интерфейса `main.py`):
   ~~~powershell
-  python -m pytest --cov=tasks --cov=storage --cov=main --cov-report=term-missing
+  python -m pytest --cov=tasks --cov=storage --cov=groups --cov-report=term-missing
   ~~~
 
 ## Проверка качества кода (линтер и форматтер)

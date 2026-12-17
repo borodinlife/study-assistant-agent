@@ -117,3 +117,24 @@ def test_get_group_info_not_found():
     transport = httpx.MockTransport(handler)
     with pytest.raises(GroupApiError, match="не найдена"):
         get_group_info("М3О-327БВ-24", transport=transport)
+
+
+def test_get_group_info_non_string_name():
+    """Нестроковое поле name вызывает GroupApiError."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "name": 42,
+                    "fac": "Институт № 3",
+                    "level": "Бакалавриат",
+                    "course": "3",
+                }
+            ],
+        )
+
+    transport = httpx.MockTransport(handler)
+    with pytest.raises(GroupApiError, match="Поле 'name' должно быть строкой"):
+        get_group_info("42", transport=transport)
