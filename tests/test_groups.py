@@ -4,6 +4,25 @@ import pytest
 from groups import GROUPS_URL, GroupApiError, get_group_info
 
 
+def test_empty_group_name():
+    with pytest.raises(GroupApiError, match="Укажите название группы"):
+        get_group_info("  ")
+
+
+def test_group_connection_error():
+    def handler(request):
+        raise httpx.ConnectError("offline", request=request)
+
+    with pytest.raises(GroupApiError, match="Сетевая ошибка"):
+        get_group_info("М3О-327БВ-24", transport=httpx.MockTransport(handler))
+
+
+def test_group_response_must_be_list():
+    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={}))
+    with pytest.raises(GroupApiError, match="ожидался список"):
+        get_group_info("М3О-327БВ-24", transport=transport)
+
+
 def test_get_group_info_success():
     """Проверяет запрос и разбор успешного ответа через MockTransport."""
     sample_groups = [

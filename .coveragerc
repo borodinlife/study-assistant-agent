@@ -1,0 +1,9 @@
+[run]
+omit =
+    main.py
+    tests/*
+    .venv/*
+    venv/*
+
+[report]
+precision = 2

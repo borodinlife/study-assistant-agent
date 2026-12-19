@@ -57,6 +57,21 @@ def test_corrupted_file_backed_up_before_overwrite(tmp_path):
     assert saved[0]["subject"] == "ОС"
 
 
+def test_failed_backup_prevents_overwrite(tmp_path, monkeypatch, capsys):
+    def fail_copy(source, destination):
+        raise PermissionError
+
+    monkeypatch.setattr("storage.shutil.copy2", fail_copy)
+    storage_file = tmp_path / "tasks.json"
+    storage_file.write_text("{broken", encoding="utf-8")
+
+    need_backup = save_state([], storage_file, need_backup=True)
+
+    assert need_backup is True
+    assert "Не удалось создать резервную копию" in capsys.readouterr().out
+    assert storage_file.read_text(encoding="utf-8") == "{broken"
+
+
 def test_save_state_handles_storage_error(tmp_path):
     need_backup = save_state([], tmp_path, need_backup=False)
     assert need_backup is False
